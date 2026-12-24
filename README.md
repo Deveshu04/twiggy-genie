@@ -1,0 +1,187 @@
+# Twiggy Genie
+
+Order food by asking for it. Twiggy is a food delivery app for six Indian cities, and Genie is the assistant inside it. The same ordering tools are open to Claude, Cursor or any other MCP client.
+
+![Genie finding a dish and asking before it orders](./docs/chat.jpg)
+
+![Browsing restaurants in Bengaluru](./docs/restaurants.jpg)
+
+- **Commerce API**: accounts, profiles, search, cart, orders and a live order simulator
+- **MCP server** at `/mcp`: eight typed tools with per-user bearer tokens
+- **Genie**: a streaming chat agent that uses only those MCP tools
+- **Web app**: chat, restaurant browsing, cart, live tracking, group orders and voice
+
+[ARCHITECTURE.md](./ARCHITECTURE.md) explains how the parts fit and where each guardrail is enforced.
+
+## Run it
+
+You need [Node](https://nodejs.org) 22 or newer, and pnpm 10 (`npm install -g pnpm@10`).
+
+1. **Get the code**
+
+   ```bash
+   git clone https://github.com/Deveshu04/twiggy-genie.git
+   cd twiggy-genie
+   ```
+
+2. **Install**
+
+   ```bash
+   pnpm install
+   ```
+
+3. **Create your settings file** (in Windows PowerShell, `cp` works too)
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Open `.env` and add a key for one model provider, for example `GEMINI_API_KEY`. You can skip this to try everything except chat.
+
+4. **Build and start**
+
+   ```bash
+   pnpm build
+   pnpm start
+   ```
+
+5. **Open http://localhost:3000** and choose **Try the demo account**. It signs in as `demo@twiggy.in` / `twiggy123`, a vegetarian in Bengaluru with a peanut allergy and one past order.
+
+The database is created and filled on first start, in `data/twiggy.db`. To start fresh, stop the app and delete that file. If port 3000 or 3001 is taken, change `PORT` or `API_PORT` in `.env`.
+
+### Things to try
+
+- "Something spicy under ₹300, within 40 minutes"
+- "Order my usual", then "make it two"
+- "Kuch meetha chahiye, 200 ke andar"
+- **Restaurants**: add a dish, then **Share this cart** and open the link in a private window
+
+### Choosing a model
+
+Set `LLM_PROVIDER` and its key in `.env`, then restart.
+
+| `LLM_PROVIDER` | Key | Default model |
+| --- | --- | --- |
+| `gemini` | `GEMINI_API_KEY` | `gemini-3.5-flash-lite` |
+| `groq` | `GROQ_API_KEY` | `openai/gpt-oss-120b` |
+| `openrouter` | `OPENROUTER_API_KEY` | `google/gemini-3.5-flash-lite` |
+| `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` |
+| `custom` | `LLM_BASE_URL`, `LLM_MODEL`, optional `LLM_API_KEY` | any OpenAI-compatible server |
+
+For development with reload, run `pnpm dev` (API on 3001) and `pnpm dev:web` (web on 3000) in two terminals after one `pnpm build`.
+
+## Get a test token
+
+`POST /api/eval/token` creates a fresh, isolated user and returns a token for both the API and `/mcp`.
+
+```bash
+curl -s -X POST http://localhost:3000/api/eval/token \
+  -H "Content-Type: application/json" \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":300}'
+```
+
+```json
+{ "token": "<bearer token>", "user_id": "eval_...", "profile": { "diet": "veg" } }
+```
+
+`diet` is `veg`, `jain`, `eggetarian` or `nonveg`. `city` is Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune.
+
+## Connect an MCP client
+
+The server speaks Streamable HTTP at `http://localhost:3000/mcp`. In the web app, the plug icon copies ready-made settings with your own token.
+
+**MCP Inspector**
+
+```bash
+npx @modelcontextprotocol/inspector --cli http://localhost:3000/mcp --transport http \
+  --header "Authorization: Bearer <token>" --method tools/list
+```
+
+**Cursor** (`~/.cursor/mcp.json`)
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:3000/mcp",
+      "headers": { "Authorization": "Bearer <token>" }
+    }
+  }
+}
+```
+
+**Claude Desktop** (`claude_desktop_config.json`)
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:3000/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants` | Find open restaurants and dishes that are safe for the user |
+| `get_menu` | Read one restaurant's menu |
+| `add_to_cart` | Add a dish or set its quantity |
+| `view_cart` | Read the cart |
+| `preview_order` | Show the bill and return a `confirmation_id` |
+| `place_order` | Place the previewed order; needs that `confirmation_id` |
+| `track_order` | Read an order's status |
+| `cancel_order` | Cancel before it goes out for delivery |
+
+## Test it
+
+```bash
+pnpm typecheck
+pnpm lint
+pnpm test
+```
+
+The tests run the real server, a real MCP client and an in-memory database. They cover allergen, diet, budget and closed-restaurant traps, injected restaurant descriptions, confirmation reuse and expiry, the second confirmation above ₹2,000, order stages, group orders and the agent loop. Agent tests use a scripted model, so they check the code around the model and not the model's judgement.
+
+To run the store tests against Postgres, use an empty database:
+
+```bash
+TEST_DATABASE_URL=postgres://... pnpm vitest run tests/lifecycle.test.ts tests/guardrails.test.ts --no-file-parallelism
+```
+
+## Evals
+
+```bash
+pnpm eval --write-readme
+```
+
+This sends all 40 dataset intents through `/api/agent/chat` with the model in `.env`, each as a new user, and says "yes" when a bill is shown. An intent passes only if the billed dish matches the request, the expected behaviour happened and no constraint was broken. Model errors count as failures. If the catalog has no dish that fits an intent, the correct answer is to say so. Dataset intent 5 is one of these: no open restaurant in Pune sells paneer biryani. So an extra Mumbai case checks the ₹2,000 rule, and it is reported separately.
+
+Options: `--limit 25`, `--concurrency 1` for tight rate limits. Full transcripts go to `evals/latest-report.json`.
+
+<!-- eval-results:start -->
+Not run yet. This needs a language model key in `.env`.
+<!-- eval-results:end -->
+
+## Deploy
+
+The app is one container with two processes: the web app on `PORT` and the API on `API_PORT`, which stays internal. It needs a host that keeps running, because the order simulator and live updates live in memory. Run a single instance.
+
+```bash
+docker build -t twiggy-genie .
+docker run -p 3000:3000 --env-file .env -e DATABASE_URL=file:/app/data/twiggy.db twiggy-genie
+```
+
+[render.yaml](./render.yaml) sets this up on Render. Set these on any host:
+
+- `AUTH_SECRET`: at least 32 random characters; the server won't start in production without it
+- `LLM_PROVIDER` and its key
+- `DATABASE_URL`: a Postgres URL, or leave it out for SQLite. SQLite data is lost on redeploy unless `/app/data` is a persistent disk.
+
+`POST /api/eval/token` is open to everyone, as the brief requires. It only creates empty test users.
+
+## Photos
+
+Food photos are openly licensed and matched to dishes by name. The app lists every author and licence at `/credits`, and the same list is in [photo-credits.json](./apps/web/src/lib/photo-credits.json).

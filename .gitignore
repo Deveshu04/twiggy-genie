@@ -1,0 +1,10 @@
+node_modules
+.next
+dist
+**/data/*.db*
+.env
+.env.local
+dataset.zip
+coverage
+*.tsbuildinfo
+evals/latest-report.json

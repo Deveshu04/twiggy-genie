@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brinjal: #3a1a4d;
+  --color-brinjal-deep: #2a1139;
+  --color-brinjal-soft: #efe8f3;
+  --color-turmeric: #f5b82e;
+  --color-turmeric-deep: #e3a312;
+  --color-turmeric-soft: #fdf3d9;
+  --color-canvas: #f7f5f9;
+  --color-surface: #ffffff;
+  --color-ink: #231a29;
+  --color-muted: #685d71;
+  --color-line: #e3dce8;
+  --color-veg: #1b7f3b;
+  --color-egg: #b57800;
+  --color-nonveg: #a3341f;
+  --color-danger-soft: #fbece8;
+
+  --font-sans: "Mukta", system-ui, sans-serif;
+  --font-display: "Anek Latin Variable", "Mukta", system-ui, sans-serif;
+}
+
+@layer base {
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  button,
+  select,
+  summary,
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-brinjal);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex;
+    min-height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 0.5rem;
+    padding: 0.375rem 1rem;
+    font-weight: 600;
+    transition: background-color 120ms;
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+  }
+
+  .btn-primary {
+    background: var(--color-brinjal);
+    color: white;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-brinjal-deep);
+  }
+
+  .btn-order {
+    background: var(--color-turmeric);
+    color: var(--color-ink);
+  }
+
+  .btn-order:hover:not(:disabled) {
+    background: var(--color-turmeric-deep);
+  }
+
+  .btn-quiet {
+    border: 1px solid var(--color-line);
+    background: var(--color-surface);
+  }
+
+  .btn-quiet:hover:not(:disabled) {
+    background: var(--color-brinjal-soft);
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    border: 1px solid #b9adc2;
+    border-radius: 0.5rem;
+    background: var(--color-surface);
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+@keyframes thinking {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.thinking {
+  animation: thinking 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

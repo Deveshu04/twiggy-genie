@@ -1,0 +1,33 @@
+{
+  "name": "twiggy-genie",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.29.2",
+  "scripts": {
+    "dev": "pnpm --filter @twiggy/server dev",
+    "dev:web": "pnpm --filter @twiggy/web dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "vitest run",
+    "seed": "pnpm --filter @twiggy/db seed",
+    "eval": "pnpm --filter @twiggy/evals eval",
+    "start": "node scripts/start.mjs"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@twiggy/agent": "workspace:*",
+    "@twiggy/db": "workspace:*",
+    "@twiggy/mcp": "workspace:*",
+    "@twiggy/server": "workspace:*",
+    "@twiggy/shared": "workspace:*",
+    "@types/node": "^22.13.10",
+    "eslint": "^9.22.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vitest": "^3.0.8"
+  }
+}

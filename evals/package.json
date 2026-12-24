@@ -1,0 +1,21 @@
+{
+  "name": "@twiggy/evals",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "eval": "tsx src/run-evals.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@twiggy/agent": "workspace:*",
+    "@twiggy/db": "workspace:*",
+    "@twiggy/server": "workspace:*",
+    "@twiggy/shared": "workspace:*",
+    "dotenv": "^16.4.7",
+    "zod": "^3.24.2"
+  }
+}

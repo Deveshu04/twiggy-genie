@@ -1,0 +1,25 @@
+{
+  "name": "@twiggy/agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^3.0.156",
+    "@ai-sdk/openai-compatible": "^2.0.96",
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "@twiggy/shared": "workspace:*",
+    "ai": "^6.0.353",
+    "zod": "^3.25.76"
+  }
+}

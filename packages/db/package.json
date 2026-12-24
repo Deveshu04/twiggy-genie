@@ -1,0 +1,25 @@
+{
+  "name": "@twiggy/db",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "seed": "tsx --env-file-if-exists=../../.env src/seed-cli.ts"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "@twiggy/shared": "workspace:*",
+    "drizzle-orm": "^0.41.0",
+    "postgres": "^3.4.5",
+    "zod": "^3.24.2"
+  }
+}
