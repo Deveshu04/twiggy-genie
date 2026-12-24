@@ -142,6 +142,7 @@ export interface CreateTwiggyAppOptions {
   stageSeconds?: number;
   simulatorTickMs?: number;
   chatLimitPerMinute?: number;
+  sharedRateLimits?: boolean;
 }
 
 export interface TwiggyAppInstance {
@@ -157,16 +158,19 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   const store = new TwiggyStore(options.db);
   const groups = new GroupOrders(options.db, store);
   const eventBus = new UserEventBus();
-  const loginLimiter = new RateLimiter(10, 15 * 60 * 1000);
-  const accountLimiter = new RateLimiter(100, 15 * 60 * 1000);
-  const signupLimiter = new RateLimiter(300, 60 * 1000);
-  const testUserLimiter = new RateLimiter(300, 60 * 1000);
+  const limitsDb = options.sharedRateLimits ? options.db : undefined;
+  const loginLimiter = new RateLimiter("login", 10, 15 * 60 * 1000, limitsDb);
+  const accountLimiter = new RateLimiter("account", 100, 15 * 60 * 1000, limitsDb);
+  const signupLimiter = new RateLimiter("signup", 300, 60 * 1000, limitsDb);
+  const testUserLimiter = new RateLimiter("test-user", 300, 60 * 1000, limitsDb);
   const allChatLimiter = new RateLimiter(
+    "all-chat",
     options.chatLimitPerMinute ?? Number(process.env.CHAT_LIMIT_PER_MINUTE || "120"),
-    60 * 1000
+    60 * 1000,
+    limitsDb
   );
-  const chatLimiter = new RateLimiter(30, 60 * 1000);
-  const groupLimiter = new RateLimiter(60, 60 * 1000);
+  const chatLimiter = new RateLimiter("chat", 30, 60 * 1000, limitsDb);
+  const groupLimiter = new RateLimiter("group", 60, 60 * 1000, limitsDb);
   const stageSeconds = options.stageSeconds ?? Number(process.env.SIMULATOR_STAGE_SECONDS || "10");
   const simulatorTickMs = options.simulatorTickMs ?? Number(process.env.SIMULATOR_TICK_MS || "4000");
 
@@ -223,7 +227,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     "/api/eval/token",
     open(async (req, res) => {
       const { address, lat, lng, name, ...profile } = EvalTokenRequestSchema.parse(req.body);
-      testUserLimiter.check("all");
+      await testUserLimiter.check("all");
       const user = await store.createEvalUser({
         ...profile,
         ...(address !== undefined ? { address } : {}),
@@ -239,7 +243,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     "/api/auth/signup",
     open(async (req, res) => {
       const input = SignupRequestSchema.parse(req.body);
-      signupLimiter.check("all");
+      await signupLimiter.check("all");
       const user = await store.createUser(input);
       res.status(201).json({ token: await signUserToken(user.id), user });
     })
@@ -251,10 +255,10 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
       const { email, password } = LoginRequestSchema.parse(req.body);
       const account = email.trim().toLowerCase();
       const key = `${clientAddress(req)} ${account}`;
-      loginLimiter.check(key);
-      accountLimiter.check(account);
+      await loginLimiter.check(key);
+      await accountLimiter.check(account);
       const user = await store.authenticateUser(email, password);
-      loginLimiter.clear(key);
+      await loginLimiter.clear(key);
       res.json({ token: await signUserToken(user.id), user });
     })
   );
@@ -452,7 +456,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     "/api/groups/:code/items",
     open(async (req, res) => {
       const code = String(req.params.code);
-      groupLimiter.check(code);
+      await groupLimiter.check(code);
       const body = GroupItemBodySchema.parse(req.body);
       const { group, cart } = await groups.contribute(code, {
         memberName: body.name,
@@ -480,8 +484,8 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     "/api/agent/chat",
     authed(async (req, res, userId) => {
       const { messages } = AgentChatBodySchema.parse(req.body);
-      chatLimiter.check(userId);
-      allChatLimiter.check(userId.startsWith("eval_") ? "test users" : "accounts");
+      await chatLimiter.check(userId);
+      await allChatLimiter.check(userId.startsWith("eval_") ? "test users" : "accounts");
       const profile = await store.requireUser(userId);
       const [cart, preferences, pendingConfirmation, suggestion] = await Promise.all([
         store.getCartView(userId),

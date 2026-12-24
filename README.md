@@ -175,7 +175,7 @@ On Vercel the API runs inside the web app's function, so there is one project an
 2. Connect a Postgres database, such as Neon from the Vercel Marketplace, so `DATABASE_URL` is set. The build creates the tables and loads the menu. Pick Singapore, or change `regions` to match your database.
 3. Set `AUTH_SECRET`, `LLM_PROVIDER` and the provider's key, then deploy.
 
-Orders move forward when someone looks at them, and the app checks for changes every 4 seconds instead of holding a stream open. Rate limits are counted separately in each running copy of the function, so set a spending limit with your model provider.
+Orders move forward when someone looks at them, and the app checks for changes every 4 seconds instead of holding a stream open. Rate limits are counted in the database, so they hold across every running copy. Still set a spending limit with your model provider.
 
 ### Docker or Render
 

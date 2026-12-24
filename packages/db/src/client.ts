@@ -177,6 +177,11 @@ const SCHEMA_STATEMENTS = [
     quantity INTEGER NOT NULL,
     created_at TEXT NOT NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (
+    id TEXT PRIMARY KEY,
+    hits INTEGER NOT NULL,
+    resets_at DOUBLE PRECISION NOT NULL
+  )`,
   `CREATE INDEX IF NOT EXISTS idx_restaurants_city ON restaurants(city)`,
   `CREATE INDEX IF NOT EXISTS idx_dishes_restaurant ON dishes(restaurant_id)`,
   `CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items(cart_id)`,
@@ -245,8 +250,14 @@ function createMutex(): <T>(task: () => Promise<T>) => Promise<T> {
   };
 }
 
-function withoutChannelBinding(url: string): string {
-  return url.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, "");
+const CHANNEL_BINDING = /([?&])channel_binding=([^&]*)&?/;
+
+function pgConnection(url: string): { url: string; ssl?: "verify-full" } {
+  const required = CHANNEL_BINDING.exec(url)?.[2] === "require";
+  return {
+    url: url.replace(CHANNEL_BINDING, "$1").replace(/[?&]$/, ""),
+    ...(required ? { ssl: "verify-full" as const } : {})
+  };
 }
 
 export async function createDbExecutor(
@@ -257,7 +268,8 @@ export async function createDbExecutor(
   const isPostgres = url.startsWith("postgres://") || url.startsWith("postgresql://");
 
   if (isPostgres) {
-    const pgSql = postgres(withoutChannelBinding(url), { prepare: false, idle_timeout: 20, onnotice: () => {} });
+    const { url: pgUrl, ...tls } = pgConnection(url);
+    const pgSql = postgres(pgUrl, { ...tls, prepare: false, idle_timeout: 20, onnotice: () => {} });
     drizzlePg(pgSql, { schema: pgSchema });
     const base = createPgRunner(pgSql);
     const executor: DbExecutor = {

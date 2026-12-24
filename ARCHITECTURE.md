@@ -61,7 +61,7 @@ An outside client must obtain the user's yes itself, since the server can't see 
 ## Limits
 
 - With Docker, live updates, rate limits and the simulator are held in one process, so run one instance.
-- On Vercel, any number of copies can run: state is in Postgres, orders advance when read, and the browser polls. Rate limits there apply per copy.
+- On Vercel, any number of copies can run: state and rate limits are in Postgres, orders advance when read, and the browser polls.
 - SQLite operations are queued. Use Postgres for real traffic.
 - There is no payment step.
 - Tokens last 7 days and can't be revoked one by one. Changing `AUTH_SECRET` signs everyone out.
