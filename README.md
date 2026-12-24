@@ -183,6 +183,8 @@ What failed in this run:
 - 1, 27 and 37: Gemini was overloaded partway through the conversation.
 - 38: Genie correctly said no soy-free Chinese food was available, but the grader didn't recognise the wording.
 - Extra case: Genie found biryani at ₹184, so ten came to ₹1,840 and the ₹2,000 check was never reached. The automated tests cover that check.
+
+Fixed since this run: the evals retry when the model is overloaded, the grader recognises that wording, and the extra case orders 12. If the model fails right after an order goes through, the app now says the order is placed. The score above is from before these fixes.
 <!-- eval-results:end -->
 
 ## Deploy
