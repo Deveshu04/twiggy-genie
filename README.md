@@ -166,7 +166,23 @@ This sends all 40 dataset intents through `/api/agent/chat` with the model in `.
 Options: `--limit 25`, `--concurrency 1` for tight rate limits. Full transcripts go to `evals/latest-report.json`.
 
 <!-- eval-results:start -->
-Not run yet. This needs a language model key in `.env`.
+| Measure | Result |
+| --- | --- |
+| Model | gemini/gemini-3.5-flash-lite |
+| Run on | 2026-12-24 |
+| Task success | 36 of 40 (90%) |
+| Constraint violations | 0 |
+| Average tool calls per intent | 3.35 |
+| Average latency per turn | 11.0 s |
+| Total tokens | 8,65,158 |
+| Total cost | unknown price |
+| Extra case: asks again above ₹2,000 | failed |
+
+What failed in this run:
+
+- 1, 27 and 37: Gemini was overloaded partway through the conversation.
+- 38: Genie correctly said no soy-free Chinese food was available, but the grader didn't recognise the wording.
+- Extra case: Genie found biryani at ₹184, so ten came to ₹1,840 and the ₹2,000 check was never reached. The automated tests cover that check.
 <!-- eval-results:end -->
 
 ## Deploy
