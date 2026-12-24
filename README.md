@@ -2,7 +2,11 @@
 
 Order food by asking for it. Twiggy is a food delivery app for six Indian cities, and Genie is the assistant inside it. The same ordering tools are open to Claude, Cursor or any other MCP client.
 
-![Genie finding a dish and asking before it orders](./docs/chat.jpg)
+**[Try the live demo](https://twiggy-genie-seven-tau.vercel.app)** and choose **Try the demo account**.
+
+![Genie finds a spicy dish under ₹300, asks first, places the order and tracks it to delivery](./docs/demo.gif)
+
+Recorded on the live site. Only the waits for replies and delivery are sped up. [Watch it as a video](./docs/demo.mp4).
 
 ![Browsing restaurants in Bengaluru](./docs/restaurants.jpg)
 
@@ -171,8 +175,8 @@ Not run yet. This needs a language model key in `.env`.
 
 On Vercel the API runs inside the web app's function, so there is one project and no second server.
 
-1. Import the repo and set **Root Directory** to `apps/web`. [vercel.json](./apps/web/vercel.json) sets the build command and region.
-2. Connect a Postgres database, such as Neon from the Vercel Marketplace, so `DATABASE_URL` is set. The build creates the tables and loads the menu. Pick Singapore, or change `regions` to match your database.
+1. Import the repo and set **Root Directory** to `apps/web`. [vercel.json](./apps/web/vercel.json) sets the build command.
+2. Connect a Postgres database, such as Neon from the Vercel Marketplace, so `DATABASE_URL` is set. The build creates the tables and loads the menu. Under **Settings > Functions**, set the function region to the database's region. If they differ, every query crosses the world and chat takes over 20 seconds.
 3. Set `AUTH_SECRET`, `LLM_PROVIDER` and the provider's key, then deploy.
 
 Orders move forward when someone looks at them, and the app checks for changes every 4 seconds instead of holding a stream open. Rate limits are counted in the database, so they hold across every running copy. Still set a spending limit with your model provider.
