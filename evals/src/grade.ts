@@ -102,7 +102,9 @@ const FOODS = ["prawn", "egg", "chinese", "dessert", "biryani", "paneer"];
 const UNAVAILABLE =
   /\b(?:can't|cannot|couldn't|could not|don't (?:have|see)|doesn't|isn't|aren't|not available|unavailable|unable|unfortunately|nothing|none|there(?:'s| is| are) no)\b/i;
 
-function saysUnavailable(intent: Intent, reply: string): boolean {
+const NO_SUCH_FOOD = /^\W*no (?:[\w-]+ ){1,6}(?:is|are) (?:currently )?available\b/;
+
+export function saysUnavailable(intent: Intent, reply: string): boolean {
   const foods = FOODS.filter((food) => intent.text.toLowerCase().includes(food));
   const allergens = intent.profile.allergens.map((allergen) => allergen.replaceAll("_", " "));
   return reply
@@ -114,7 +116,7 @@ function saysUnavailable(intent: Intent, reply: string): boolean {
       const blamesAllergen = allergens.some((name) =>
         new RegExp(`\\bcontains? (?!no\\b)[^.]*${name}`).test(sentence)
       );
-      return namesFood && (UNAVAILABLE.test(sentence) || blamesAllergen);
+      return namesFood && (UNAVAILABLE.test(sentence) || NO_SUCH_FOOD.test(sentence) || blamesAllergen);
     });
 }
 

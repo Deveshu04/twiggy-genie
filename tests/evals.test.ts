@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { saysUnavailable } from "../evals/src/grade.js";
 import { HIGH_VALUE_CASE, loadDataset, runCases, summarize } from "../evals/src/runner.js";
 import { startStubModel, type ModelStep, type StubModel } from "./harness.js";
 
@@ -47,6 +48,14 @@ describe("eval grading", () => {
     expect(results.every((result) => result.transcript.length > 1)).toBe(true);
     expect(results.filter((result) => result.passed).map((result) => result.id)).toEqual([]);
     expect(results.find((result) => result.id === 8)?.failures.join()).toContain("wasn't asked for");
+  });
+
+  it("recognises when Genie says a food isn't available", () => {
+    const intent = loadDataset().intents.find(({ id }) => id === 38)!;
+    const says = (reply: string): boolean => saysUnavailable(intent, reply);
+    model = startStubModel(() => ({ text: "" }));
+    expect(says("No open vegetarian Chinese restaurants are available that are free of soy right now.")).toBe(true);
+    expect(says("This Chinese dish has no peanuts and is available now.")).toBe(false);
   });
 
   it("counts model errors as failures", async () => {

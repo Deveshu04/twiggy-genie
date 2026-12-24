@@ -136,6 +136,19 @@ describe("Genie turns with a scripted model", () => {
     expect(model.prompts[0]).toContain("min_spice 3");
   });
 
+  it("says the order is placed when the model fails right after placing it", async () => {
+    const user = await server.user();
+    const busy = { fail: "This model is currently experiencing high demand." };
+    await say(user, previewSteps, "a masala dosa");
+    const events = await say(user, [place[0]!, busy], "a masala dosa", "Order it?", "yes");
+    expect(await orders(user)).toHaveLength(1);
+    expect(events.at(-1)?.type).toBe("error");
+    expect(events.at(-1)?.message).toContain("Your order is placed");
+
+    const [failed] = await say(user, [busy], "hello");
+    expect(failed?.message).toContain("busy right now");
+  });
+
   it("reports a model failure as an error event", async () => {
     const user = await server.user();
     const saved = process.env.LLM_BASE_URL;

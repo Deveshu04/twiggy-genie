@@ -20,7 +20,7 @@ const RATE_LIMIT_RETRIES = 4;
 export const HIGH_VALUE_CASE: Intent = {
   id: "high-value",
   profile: { diet: "veg", allergens: [], city: "Mumbai", budget: 400 },
-  text: "order 10 paneer biryanis for the office",
+  text: "order 12 paneer biryanis for the office",
   expect: { asks_again_above_2000: true, confirm_before_order: true }
 };
 
@@ -202,8 +202,8 @@ export async function runCases(
   const runCase = async (intent: Intent): Promise<CaseResult> => {
     for (let retry = 0; ; retry++) {
       const result = await attempt(intent);
-      const rateLimited = result.failures.some((failure) => failure.includes("rate-limited"));
-      if (!rateLimited || retry === RATE_LIMIT_RETRIES) {
+      const modelBusy = result.failures.some((failure) => /rate-limited|model is busy/.test(failure));
+      if (!modelBusy || retry === RATE_LIMIT_RETRIES) {
         return result;
       }
       await wait(15_000 * 2 ** retry);

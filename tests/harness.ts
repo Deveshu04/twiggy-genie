@@ -102,7 +102,7 @@ export async function startTestServer(): Promise<TestServer> {
   };
 }
 
-export type ModelStep = { text: string } | { tool: string; args?: Payload };
+export type ModelStep = { text: string } | { fail: string } | { tool: string; args?: Payload };
 
 export interface StubModel {
   prompts: string[];
@@ -117,6 +117,11 @@ export function startStubModel(nextStep: (prompt: string) => ModelStep): StubMod
     req.on("end", () => {
       prompts.push(body);
       const step = nextStep(body);
+      if ("fail" in step) {
+        res.writeHead(400, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: { message: step.fail } }));
+        return;
+      }
       const delta =
         "text" in step
           ? { content: step.text }

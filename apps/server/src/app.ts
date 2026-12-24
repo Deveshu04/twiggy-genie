@@ -126,13 +126,24 @@ function clientAddress(req: Request): string {
   return forwarded || req.socket.remoteAddress || "unknown";
 }
 
-function describeAgentError(error: unknown): string {
+const FINISHED_ACTIONS: Record<string, string> = {
+  place_order: "Your order is placed. Genie couldn't finish the reply, but you can track the order here.",
+  cancel_order: "Your order is cancelled. Genie couldn't finish the reply."
+};
+
+function describeAgentError(error: unknown, finishedAction: string | null): string {
+  if (finishedAction) {
+    return finishedAction;
+  }
   const message = error instanceof Error ? error.message : String(error);
   if (message.startsWith("LLM_NOT_CONFIGURED")) {
     return message.replace("LLM_NOT_CONFIGURED: ", "");
   }
   if (/\b429\b|rate.?limit|quota|resource.?exhausted/i.test(message)) {
     return "The language model is rate-limited right now. Wait a minute and try again.";
+  }
+  if (/\b503\b|high demand|overloaded|unavailable/i.test(message)) {
+    return "The language model is busy right now. Wait a minute and try again.";
   }
   return "Genie couldn't finish that. Your cart is saved, so try again.";
 }
@@ -499,7 +510,11 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
       res.setHeader("X-Accel-Buffering", "no");
       res.flushHeaders();
 
+      let finishedAction: string | null = null;
       const write = (event: GenieStreamEvent): void => {
+        if (event.type === "tool-result" && !event.trace.isError) {
+          finishedAction = FINISHED_ACTIONS[event.trace.toolName] ?? finishedAction;
+        }
         if (!res.writableEnded) {
           res.write(`${JSON.stringify(event)}\n`);
         }
@@ -526,7 +541,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
             "[twiggy-server] Genie turn failed:",
             error instanceof Error ? error.message : error
           );
-          write({ type: "error", message: describeAgentError(error) });
+          write({ type: "error", message: describeAgentError(error, finishedAction) });
         }
       }
       res.end();
