@@ -245,12 +245,19 @@ function createMutex(): <T>(task: () => Promise<T>) => Promise<T> {
   };
 }
 
-export async function createDbExecutor(databaseUrl?: string): Promise<DbExecutor> {
+function withoutChannelBinding(url: string): string {
+  return url.replace(/([?&])channel_binding=[^&]*&?/, "$1").replace(/[?&]$/, "");
+}
+
+export async function createDbExecutor(
+  databaseUrl?: string,
+  options: { createSchema?: boolean } = {}
+): Promise<DbExecutor> {
   const url = databaseUrl || process.env.DATABASE_URL || "file:./data/twiggy.db";
   const isPostgres = url.startsWith("postgres://") || url.startsWith("postgresql://");
 
   if (isPostgres) {
-    const pgSql = postgres(url, { prepare: false, onnotice: () => {} });
+    const pgSql = postgres(withoutChannelBinding(url), { prepare: false, idle_timeout: 20, onnotice: () => {} });
     drizzlePg(pgSql, { schema: pgSchema });
     const base = createPgRunner(pgSql);
     const executor: DbExecutor = {
@@ -271,7 +278,9 @@ export async function createDbExecutor(databaseUrl?: string): Promise<DbExecutor
         await pgSql.end();
       }
     };
-    await ensureSchema(executor);
+    if (options.createSchema ?? true) {
+      await ensureSchema(executor);
+    }
     return executor;
   }
 

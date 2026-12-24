@@ -93,6 +93,9 @@ importers:
       '@fontsource/mukta':
         specifier: ^5.3.1
         version: 5.3.1
+      '@twiggy/server':
+        specifier: workspace:*
+        version: link:../server
       '@twiggy/shared':
         specifier: workspace:*
         version: link:../../packages/shared

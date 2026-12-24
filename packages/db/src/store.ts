@@ -1461,9 +1461,11 @@ export class TwiggyStore {
     return this.getOrder(String(row.user_id), orderId);
   }
 
-  public async advanceEligibleOrders(stageSeconds: number): Promise<Order[]> {
+  public async advanceEligibleOrders(stageSeconds: number, userId?: string): Promise<Order[]> {
     const activeRows = await this.db.all<RawOrderRow>(
-      `SELECT * FROM orders WHERE status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY')`
+      `SELECT * FROM orders WHERE status IN ('PLACED', 'ACCEPTED', 'PREPARING', 'OUT_FOR_DELIVERY')
+       ${userId ? "AND user_id = $1" : ""}`,
+      userId ? [userId] : []
     );
 
     const updatedOrders: Order[] = [];

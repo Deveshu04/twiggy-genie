@@ -8,3 +8,5 @@ dataset.zip
 coverage
 *.tsbuildinfo
 evals/latest-report.json
+
+.vercel

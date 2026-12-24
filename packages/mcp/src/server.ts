@@ -415,7 +415,7 @@ export function createTwiggyMcpServer(
     },
     async (params) =>
       respond(async () => {
-        const updated = await store.advanceEligibleOrders(hooks?.stageSeconds ?? 10);
+        const updated = await store.advanceEligibleOrders(hooks?.stageSeconds ?? 10, userId);
         for (const item of updated) {
           hooks?.onOrderUpdated?.(item);
         }

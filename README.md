@@ -167,6 +167,18 @@ Not run yet. This needs a language model key in `.env`.
 
 ## Deploy
 
+### Vercel
+
+On Vercel the API runs inside the web app's function, so there is one project and no second server.
+
+1. Import the repo and set **Root Directory** to `apps/web`. [vercel.json](./apps/web/vercel.json) sets the build command and region.
+2. Connect a Postgres database, such as Neon from the Vercel Marketplace, so `DATABASE_URL` is set. The build creates the tables and loads the menu. Pick Singapore, or change `regions` to match your database.
+3. Set `AUTH_SECRET`, `LLM_PROVIDER` and the provider's key, then deploy.
+
+Orders move forward when someone looks at them, and the app checks for changes every 4 seconds instead of holding a stream open. Rate limits are counted separately in each running copy of the function, so set a spending limit with your model provider.
+
+### Docker or Render
+
 The app is one container with two processes: the web app on `PORT` and the API on `API_PORT`, which stays internal. It needs a host that keeps running, because the order simulator and live updates live in memory. Run a single instance.
 
 ```bash

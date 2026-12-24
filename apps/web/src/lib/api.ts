@@ -423,12 +423,59 @@ export type LiveEvent = {
   [Name in keyof LiveEvents]: { name: Name; data: LiveEvents[Name] };
 }[keyof LiveEvents];
 
+const POLL_MS = 4000;
+
+async function pollForEvents(
+  token: string,
+  signal: AbortSignal,
+  onEvent: (event: LiveEvent) => void,
+  onStatus: (connected: boolean) => void
+): Promise<void> {
+  let lastCart = "";
+  let lastOrders: Map<string, string> | null = null;
+  while (!signal.aborted) {
+    if (!document.hidden) {
+      try {
+        const [{ cart }, { orders }] = await Promise.all([fetchCartApi(token), listOrdersApi(token)]);
+        if (signal.aborted) {
+          return;
+        }
+        onStatus(true);
+        const cartState = JSON.stringify(cart);
+        if (lastCart && cartState !== lastCart) {
+          onEvent({ name: "cart_updated", data: { cart } });
+        }
+        lastCart = cartState;
+        const states = new Map(orders.map((order) => [order.id, JSON.stringify(order)]));
+        if (lastOrders) {
+          for (const order of orders) {
+            const before = lastOrders.get(order.id);
+            if (before === undefined) {
+              onEvent({ name: "order_created", data: { order } });
+            } else if (before !== states.get(order.id)) {
+              onEvent({ name: "order_updated", data: { order } });
+            }
+          }
+        }
+        lastOrders = states;
+      } catch {
+        onStatus(false);
+      }
+    }
+    await new Promise((done) => setTimeout(done, POLL_MS));
+  }
+}
+
 export function subscribeToEvents(
   token: string,
   onEvent: (event: LiveEvent) => void,
   onStatus: (connected: boolean) => void
 ): () => void {
   const controller = new AbortController();
+  if (process.env.NEXT_PUBLIC_LIVE_UPDATES === "poll") {
+    void pollForEvents(token, controller.signal, onEvent, onStatus);
+    return () => controller.abort();
+  }
   const run = async (): Promise<void> => {
     while (!controller.signal.aborted) {
       try {

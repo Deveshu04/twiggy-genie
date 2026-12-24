@@ -179,8 +179,8 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   const publishOrder = (order: Order): void => {
     eventBus.publish(order.userId, "order_updated", { order });
   };
-  const advanceOrders = async (): Promise<void> => {
-    (await store.advanceEligibleOrders(stageSeconds)).forEach(publishOrder);
+  const advanceOrders = async (userId?: string): Promise<void> => {
+    (await store.advanceEligibleOrders(stageSeconds, userId)).forEach(publishOrder);
   };
   const suggestFor = async (user: UserProfile): Promise<ContextualSuggestion> =>
     getContextualSuggestion(user.city, new Date(), await getCityWeather(user.city));
@@ -389,7 +389,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.get(
     "/api/orders",
     authed(async (_req, res, userId) => {
-      await advanceOrders();
+      await advanceOrders(userId);
       res.json({ orders: await store.listOrders(userId) });
     })
   );
@@ -397,7 +397,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.get(
     "/api/orders/:id",
     authed(async (req, res, userId) => {
-      await advanceOrders();
+      await advanceOrders(userId);
       res.json({ order: await store.getOrder(userId, String(req.params.id)) });
     })
   );

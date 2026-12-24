@@ -1,0 +1,6 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "buildCommand": "cd ../.. && pnpm build && node packages/db/dist/seed-cli.js",
+  "regions": ["sin1"]
+}

@@ -8,6 +8,10 @@
       "types": "./dist/app.d.ts",
       "default": "./dist/app.js"
     },
+    "./embedded": {
+      "types": "./dist/embedded.d.ts",
+      "default": "./dist/embedded.js"
+    },
     "./auth": {
       "types": "./dist/auth.d.ts",
       "default": "./dist/auth.js"

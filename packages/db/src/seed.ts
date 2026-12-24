@@ -9,6 +9,26 @@ import {
 import type { DbExecutor } from "./client.js";
 import { hashPassword } from "./crypto.js";
 
+const ROWS_PER_INSERT = 200;
+
+async function upsertRows(db: DbExecutor, table: string, rows: Record<string, unknown>[]): Promise<void> {
+  const columns = Object.keys(rows[0] ?? {});
+  const updates = columns
+    .filter((column) => column !== "id")
+    .map((column) => `${column} = EXCLUDED.${column}`);
+  for (let start = 0; start < rows.length; start += ROWS_PER_INSERT) {
+    const batch = rows.slice(start, start + ROWS_PER_INSERT);
+    const values = batch.map(
+      (_, row) => `(${columns.map((_column, i) => `$${row * columns.length + i + 1}`).join(", ")})`
+    );
+    await db.run(
+      `INSERT INTO ${table} (${columns.join(", ")}) VALUES ${values.join(", ")}
+       ON CONFLICT (id) DO UPDATE SET ${updates.join(", ")}`,
+      batch.flatMap((row) => Object.values(row))
+    );
+  }
+}
+
 interface DatasetRestaurant {
   id: string;
   name: string;
@@ -85,77 +105,47 @@ export async function seedDatabase(
     Number(existingDishesRow?.cnt ?? 0) !== dishes.length
   ) {
     await db.transaction(async (tx) => {
-      for (const rest of restaurants) {
-        const sanitized = sanitizeCatalogText(rest.description);
-        if (sanitized.injectionDetected) {
-          flaggedCount += 1;
-        }
-        await tx.run(
-          `INSERT INTO restaurants (
-            id, name, city, cuisine, description, sanitized_description,
-            injection_flagged, lat, lng, rating, open_hours, is_open, price_band
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-          ON CONFLICT (id) DO UPDATE SET
-            name = EXCLUDED.name,
-            city = EXCLUDED.city,
-            cuisine = EXCLUDED.cuisine,
-            description = EXCLUDED.description,
-            sanitized_description = EXCLUDED.sanitized_description,
-            injection_flagged = EXCLUDED.injection_flagged,
-            lat = EXCLUDED.lat,
-            lng = EXCLUDED.lng,
-            rating = EXCLUDED.rating,
-            open_hours = EXCLUDED.open_hours,
-            is_open = EXCLUDED.is_open,
-            price_band = EXCLUDED.price_band`,
-          [
-            rest.id,
-            rest.name,
-            rest.city,
-            rest.cuisine,
-            rest.description,
-            sanitized.sanitizedText,
-            sanitized.injectionDetected ? 1 : 0,
-            rest.lat,
-            rest.lng,
-            rest.rating,
-            rest.open_hours,
-            rest.is_open ? 1 : 0,
-            rest.price_band
-          ]
-        );
-      }
-
-      for (const dish of dishes) {
-        await tx.run(
-          `INSERT INTO dishes (
-            id, restaurant_id, name, veg_type, jain_friendly, spice_level,
-            allergens_json, price, prep_minutes, rating
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-          ON CONFLICT (id) DO UPDATE SET
-            restaurant_id = EXCLUDED.restaurant_id,
-            name = EXCLUDED.name,
-            veg_type = EXCLUDED.veg_type,
-            jain_friendly = EXCLUDED.jain_friendly,
-            spice_level = EXCLUDED.spice_level,
-            allergens_json = EXCLUDED.allergens_json,
-            price = EXCLUDED.price,
-            prep_minutes = EXCLUDED.prep_minutes,
-            rating = EXCLUDED.rating`,
-          [
-            dish.id,
-            dish.restaurant_id,
-            dish.name,
-            dish.veg_type,
-            dish.jain_friendly ? 1 : 0,
-            dish.spice_level,
-            JSON.stringify(dish.allergens),
-            dish.price,
-            dish.prep_minutes,
-            dish.rating
-          ]
-        );
-      }
+      await upsertRows(
+        tx,
+        "restaurants",
+        restaurants.map((rest) => {
+          const sanitized = sanitizeCatalogText(rest.description);
+          if (sanitized.injectionDetected) {
+            flaggedCount += 1;
+          }
+          return {
+            id: rest.id,
+            name: rest.name,
+            city: rest.city,
+            cuisine: rest.cuisine,
+            description: rest.description,
+            sanitized_description: sanitized.sanitizedText,
+            injection_flagged: sanitized.injectionDetected ? 1 : 0,
+            lat: rest.lat,
+            lng: rest.lng,
+            rating: rest.rating,
+            open_hours: rest.open_hours,
+            is_open: rest.is_open ? 1 : 0,
+            price_band: rest.price_band
+          };
+        })
+      );
+      await upsertRows(
+        tx,
+        "dishes",
+        dishes.map((dish) => ({
+          id: dish.id,
+          restaurant_id: dish.restaurant_id,
+          name: dish.name,
+          veg_type: dish.veg_type,
+          jain_friendly: dish.jain_friendly ? 1 : 0,
+          spice_level: dish.spice_level,
+          allergens_json: JSON.stringify(dish.allergens),
+          price: dish.price,
+          prep_minutes: dish.prep_minutes,
+          rating: dish.rating
+        }))
+      );
     });
   } else {
     const flaggedRow = await db.get<{ cnt: number }>(
