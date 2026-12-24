@@ -159,7 +159,8 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   const eventBus = new UserEventBus();
   const loginLimiter = new RateLimiter(10, 15 * 60 * 1000);
   const accountLimiter = new RateLimiter(100, 15 * 60 * 1000);
-  const newUserLimiter = new RateLimiter(300, 60 * 1000);
+  const signupLimiter = new RateLimiter(300, 60 * 1000);
+  const testUserLimiter = new RateLimiter(300, 60 * 1000);
   const allChatLimiter = new RateLimiter(
     options.chatLimitPerMinute ?? Number(process.env.CHAT_LIMIT_PER_MINUTE || "120"),
     60 * 1000
@@ -221,8 +222,8 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.post(
     "/api/eval/token",
     open(async (req, res) => {
-      newUserLimiter.check("all");
       const { address, lat, lng, name, ...profile } = EvalTokenRequestSchema.parse(req.body);
+      testUserLimiter.check("all");
       const user = await store.createEvalUser({
         ...profile,
         ...(address !== undefined ? { address } : {}),
@@ -237,8 +238,9 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.post(
     "/api/auth/signup",
     open(async (req, res) => {
-      newUserLimiter.check("all");
-      const user = await store.createUser(SignupRequestSchema.parse(req.body));
+      const input = SignupRequestSchema.parse(req.body);
+      signupLimiter.check("all");
+      const user = await store.createUser(input);
       res.status(201).json({ token: await signUserToken(user.id), user });
     })
   );
@@ -479,7 +481,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     authed(async (req, res, userId) => {
       const { messages } = AgentChatBodySchema.parse(req.body);
       chatLimiter.check(userId);
-      allChatLimiter.check("all");
+      allChatLimiter.check(userId.startsWith("eval_") ? "test users" : "accounts");
       const profile = await store.requireUser(userId);
       const [cart, preferences, pendingConfirmation, suggestion] = await Promise.all([
         store.getCartView(userId),

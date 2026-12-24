@@ -180,7 +180,7 @@ docker run -p 3000:3000 --env-file .env -e DATABASE_URL=file:/app/data/twiggy.db
 - `LLM_PROVIDER` and its key
 - `DATABASE_URL`: a Postgres URL, or leave it out for SQLite. SQLite data is lost on redeploy unless `/app/data` is a persistent disk.
 
-`POST /api/eval/token` is open to everyone, as the brief requires. It only creates empty test users, but each one can chat, so `CHAT_LIMIT_PER_MINUTE` (120 by default) caps chat across the whole app. Set a spending limit with your model provider too. The demo account is shared and its password is public, so anyone can change its profile.
+`POST /api/eval/token` is open to everyone, as the brief requires. It only creates empty test users, but each one can chat, so `CHAT_LIMIT_PER_MINUTE` (120 by default) caps chat for all test users together, and separately for all real accounts together. Set a spending limit with your model provider too. The demo account is shared and its password is public, so anyone can change its profile.
 
 ## Photos
 
