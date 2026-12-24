@@ -148,12 +148,19 @@ export class GroupOrders {
       );
     }
 
-    const cart = await this.store.addToCart(group.hostUserId, {
-      dishId: dish.id,
-      quantity: input.quantity,
-      mode: "increment",
-      replaceCart: false
-    });
+    const cart = await this.store
+      .addToCart(group.hostUserId, {
+        dishId: dish.id,
+        quantity: input.quantity,
+        mode: "increment",
+        replaceCart: false
+      })
+      .catch((error: unknown) => {
+        if (error instanceof DomainError) {
+          throw new DomainError("CONFLICT", 409, "That dish can't be added to this group order.");
+        }
+        throw error;
+      });
     await this.db.run(
       `INSERT INTO group_contributions (id, group_code, member_name, dish_id, quantity, created_at)
        VALUES ($1, $2, $3, $4, $5, $6)`,

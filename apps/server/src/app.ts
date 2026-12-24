@@ -121,6 +121,11 @@ function extractBearer(req: Request): string | null {
   return /^Bearer\s+(.+)$/i.exec(req.headers.authorization?.trim() ?? "")?.[1]?.trim() ?? null;
 }
 
+function clientAddress(req: Request): string {
+  const forwarded = req.headers["x-forwarded-for"]?.toString().split(",").at(-1)?.trim();
+  return forwarded || req.socket.remoteAddress || "unknown";
+}
+
 function describeAgentError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (message.startsWith("LLM_NOT_CONFIGURED")) {
@@ -136,6 +141,7 @@ export interface CreateTwiggyAppOptions {
   db: DbExecutor;
   stageSeconds?: number;
   simulatorTickMs?: number;
+  chatLimitPerMinute?: number;
 }
 
 export interface TwiggyAppInstance {
@@ -152,6 +158,12 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   const groups = new GroupOrders(options.db, store);
   const eventBus = new UserEventBus();
   const loginLimiter = new RateLimiter(10, 15 * 60 * 1000);
+  const accountLimiter = new RateLimiter(100, 15 * 60 * 1000);
+  const newUserLimiter = new RateLimiter(300, 60 * 1000);
+  const allChatLimiter = new RateLimiter(
+    options.chatLimitPerMinute ?? Number(process.env.CHAT_LIMIT_PER_MINUTE || "120"),
+    60 * 1000
+  );
   const chatLimiter = new RateLimiter(30, 60 * 1000);
   const groupLimiter = new RateLimiter(60, 60 * 1000);
   const stageSeconds = options.stageSeconds ?? Number(process.env.SIMULATOR_STAGE_SECONDS || "10");
@@ -209,6 +221,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.post(
     "/api/eval/token",
     open(async (req, res) => {
+      newUserLimiter.check("all");
       const { address, lat, lng, name, ...profile } = EvalTokenRequestSchema.parse(req.body);
       const user = await store.createEvalUser({
         ...profile,
@@ -224,6 +237,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
   app.post(
     "/api/auth/signup",
     open(async (req, res) => {
+      newUserLimiter.check("all");
       const user = await store.createUser(SignupRequestSchema.parse(req.body));
       res.status(201).json({ token: await signUserToken(user.id), user });
     })
@@ -233,8 +247,10 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     "/api/auth/login",
     open(async (req, res) => {
       const { email, password } = LoginRequestSchema.parse(req.body);
-      const key = email.trim().toLowerCase();
+      const account = email.trim().toLowerCase();
+      const key = `${clientAddress(req)} ${account}`;
       loginLimiter.check(key);
+      accountLimiter.check(account);
       const user = await store.authenticateUser(email, password);
       loginLimiter.clear(key);
       res.json({ token: await signUserToken(user.id), user });
@@ -463,6 +479,7 @@ export function createTwiggyApp(options: CreateTwiggyAppOptions): TwiggyAppInsta
     authed(async (req, res, userId) => {
       const { messages } = AgentChatBodySchema.parse(req.body);
       chatLimiter.check(userId);
+      allChatLimiter.check("all");
       const profile = await store.requireUser(userId);
       const [cart, preferences, pendingConfirmation, suggestion] = await Promise.all([
         store.getCartView(userId),

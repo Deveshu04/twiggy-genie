@@ -107,7 +107,7 @@ export async function runCases(
   const { restaurants, dishes } = loadDataset();
   const db = await createDbExecutor("file::memory:");
   await seedDatabase(db, { seedDemoUser: false });
-  const instance = createTwiggyApp({ db, stageSeconds: 3600 });
+  const instance = createTwiggyApp({ db, stageSeconds: 3600, chatLimitPerMinute: Infinity });
   const server = instance.app.listen(0);
   const { port } = server.address() as AddressInfo;
   instance.setPort(port);

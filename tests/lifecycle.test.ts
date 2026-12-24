@@ -93,10 +93,10 @@ describe("order lifecycle, isolation and groups", () => {
   });
 
   it("limits repeated login attempts", async () => {
-    const attempt = (): Promise<Response> =>
+    const attempt = (address = "203.0.113.1"): Promise<Response> =>
       fetch(`${server.baseUrl}/api/auth/login`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Forwarded-For": address },
         body: JSON.stringify({ email: "nobody@example.com", password: "wrong" })
       });
     const statuses: number[] = [];
@@ -105,6 +105,7 @@ describe("order lifecycle, isolation and groups", () => {
     }
     expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
     expect(statuses[10]).toBe(429);
+    expect((await attempt("203.0.113.2")).status).toBe(401);
   });
 
   it("lets friends add safe dishes to the host's cart until the order is placed", async () => {
@@ -122,7 +123,9 @@ describe("order lifecycle, isolation and groups", () => {
     expect(view).not.toContain(host.userId);
 
     expect((await guest({ name: "Priya", dish_id: "D0001", quantity: 2 })).status).toBe(201);
-    expect((await guest({ name: "Priya", dish_id: "D0002" })).status).toBe(422);
+    const refused = await guest({ name: "Priya", dish_id: "D0002" });
+    expect(refused.status).toBe(409);
+    expect(await refused.text()).not.toMatch(/peanut|allergen|diet/i);
     expect((await guest({ name: "Priya", dish_id: "D0153" })).status).toBe(400);
 
     const cart = await host.call("view_cart");

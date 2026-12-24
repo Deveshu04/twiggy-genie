@@ -6,6 +6,7 @@ const FORWARDED_HEADERS = [
   "authorization",
   "content-type",
   "accept",
+  "x-forwarded-for",
   "last-event-id",
   "mcp-session-id",
   "mcp-protocol-version"
